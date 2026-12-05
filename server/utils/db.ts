@@ -479,6 +479,9 @@ function migrate(database: Database.Database) {
   migrateCardInvoiceCredits(database)
   migrateCardRewardPrograms(database)
   migrateCardInvoicePayments(database)
+  if (!hasColumn(database, 'cards', 'logo_variant')) {
+    database.exec("ALTER TABLE cards ADD COLUMN logo_variant TEXT NOT NULL DEFAULT 'orange' CHECK (logo_variant IN ('orange', 'blue'))")
+  }
   migrateCardRewardAccruals(database)
   migrateCardRewardAdjustments(database)
   migrateSpendingLimits(database)

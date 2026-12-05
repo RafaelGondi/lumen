@@ -14,6 +14,7 @@ export interface Card {
   name: string
   bankKey: BankKey
   bankName: string
+  logoVariant?: 'orange' | 'blue'
   color: string
   /** Últimos 4 dígitos do cartão (opcional). */
   lastFour: string | null
@@ -37,6 +38,7 @@ export interface CardPayload {
   name: string
   bankKey: BankKey
   bankName: string
+  logoVariant?: 'orange' | 'blue'
   color: string
   lastFour: string | null
   creditLimit: number

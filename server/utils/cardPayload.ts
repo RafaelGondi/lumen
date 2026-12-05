@@ -74,10 +74,15 @@ export function parseCardPayload(body: unknown): CardPayload {
   const active =
     raw.active === undefined ? true : Boolean(raw.active)
 
+  if (raw.logoVariant !== undefined && !['orange', 'blue'].includes(raw.logoVariant as string)) {
+    badRequest('Variação do logo inválida.')
+  }
+
   return {
     name,
     bankKey,
     bankName,
+    logoVariant: bankKey === 'itau' ? raw.logoVariant as CardPayload['logoVariant'] : 'orange',
     color,
     lastFour,
     creditLimit: roundMoney(raw.creditLimit),

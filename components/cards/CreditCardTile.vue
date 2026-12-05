@@ -59,6 +59,7 @@ const cardStyle = computed(() => ({
             :name="card.bankName"
             :color="card.color"
             :bank-key="card.bankKey"
+            :logo-variant="card.logoVariant"
             size="lg"
           />
 

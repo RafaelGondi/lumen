@@ -17,6 +17,7 @@ const emit = defineEmits<{
 const open = defineModel<boolean>('open', { required: true })
 
 const bankKey = ref<BankKey>('itau')
+const logoVariant = ref<'orange' | 'blue'>('orange')
 const customBankName = ref('')
 const colorKey = ref('bank')
 const name = ref('')
@@ -119,6 +120,7 @@ watch(open, (value) => {
   errorMessage.value = ''
   const current = props.card
   bankKey.value = current?.bankKey ?? 'itau'
+  logoVariant.value = current?.logoVariant ?? 'orange'
   customBankName.value =
     current?.bankKey === 'custom' ? (current.bankName ?? '') : ''
   name.value = current?.name ?? ''
@@ -167,6 +169,7 @@ async function save() {
     name: name.value.trim(),
     bankKey: bankKey.value,
     bankName,
+    logoVariant: bankKey.value === 'itau' ? logoVariant.value : 'orange',
     color: previewColor.value,
     lastFour: digits || null,
     creditLimit,
@@ -278,6 +281,19 @@ async function save() {
         </div>
       </div>
 
+      <div v-if="bankKey === 'itau'" class="card-form__section">
+        <p class="card-form__label">Logo do Itaú</p>
+        <div class="card-form__logo-options" role="group" aria-label="Fundo do logo do Itaú">
+          <button v-for="variant in (['orange', 'blue'] as const)" :key="variant"
+            type="button" class="card-form__logo-option" :aria-pressed="logoVariant === variant"
+            @click="logoVariant = variant">
+            <AccountsBankMark name="Itaú" color="#ec7000" bank-key="itau" :logo-variant="variant" />
+            {{ variant === 'orange' ? 'Fundo laranja' : 'Fundo azul' }}
+            <Check v-if="logoVariant === variant" :size="16" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
       <div
         class="card-form__preview"
         :style="{
@@ -293,6 +309,7 @@ async function save() {
             :name="selectedBankName || 'Banco'"
             :color="bankColor"
             :bank-key="bankKey"
+            :logo-variant="logoVariant"
           />
         </div>
         <div class="card-form__preview-bottom">
@@ -388,6 +405,30 @@ async function save() {
 </template>
 
 <style scoped>
+.card-form__logo-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.card-form__logo-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid var(--color-border, #d5d9dc);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.card-form__logo-option[aria-pressed='true'] {
+  border-color: var(--color-primary, #14508f);
+  background: var(--color-surface-muted, #edf3f8);
+}
+
 .card-form {
   display: flex;
   flex-direction: column;

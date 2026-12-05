@@ -7,6 +7,7 @@ interface CardRow {
   name: string
   bankKey: BankKey
   bankName: string
+  logoVariant: 'orange' | 'blue'
   color: string
   lastFour: string | null
   creditLimit: number
@@ -25,6 +26,7 @@ export default defineEventHandler((): Card[] => {
          name,
          bank_key AS bankKey,
          bank_name AS bankName,
+         logo_variant AS logoVariant,
          color,
          last_four AS lastFour,
          credit_limit AS creditLimit,
@@ -44,6 +46,7 @@ export default defineEventHandler((): Card[] => {
       name: row.name,
       bankKey: row.bankKey,
       bankName: row.bankName,
+      logoVariant: row.logoVariant,
       color: row.color,
       lastFour: row.lastFour,
       creditLimit: row.creditLimit,

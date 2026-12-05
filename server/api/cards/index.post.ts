@@ -9,16 +9,17 @@ export default defineEventHandler(async (event) => {
       .prepare(
         `INSERT INTO cards (
            name, bank_key, bank_name, color, last_four, credit_limit,
-           closing_day, due_day, active, created_at
+           closing_day, due_day, active, created_at, logo_variant
          ) VALUES (
            @name, @bankKey, @bankName, @color, @lastFour, @creditLimit,
-           @closingDay, @dueDay, @active, @createdAt
+           @closingDay, @dueDay, @active, @createdAt, @logoVariant
          )`,
       )
       .run({
         name: payload.name,
         bankKey: payload.bankKey,
         bankName: payload.bankName,
+        logoVariant: payload.logoVariant ?? 'orange',
         color: payload.color,
         lastFour: payload.lastFour,
         creditLimit: payload.creditLimit,

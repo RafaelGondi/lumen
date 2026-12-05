@@ -8,6 +8,7 @@ const props = withDefaults(
     name: string
     color: string
     bankKey?: BankKey
+    logoVariant?: 'orange' | 'blue'
     size?: 'md' | 'lg'
     /**
      * Usa `color` como fundo e remove o fundo embutido do logo do banco,
@@ -33,6 +34,10 @@ const LOGO_NAMES: Partial<Record<BankKey, string>> = {
 }
 
 const svg = ref('')
+const displaySvg = computed(() => {
+  if (props.bankKey !== 'itau' || props.logoVariant !== 'blue') return svg.value
+  return svg.value.replace(/(<rect\b[^>]*\bfill=")[^"]*(")/, '$1#003399$2')
+})
 const failed = ref(false)
 
 const pixelSize = computed(() => (props.size === 'lg' ? 44 : 40))
@@ -116,7 +121,7 @@ watch(
     <span
       v-else-if="!failed && svg"
       class="bank-mark__logo"
-      v-html="svg"
+      v-html="displaySvg"
     />
     <template v-else>{{ bankInitials(name) }}</template>
   </span>

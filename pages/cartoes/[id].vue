@@ -734,6 +734,7 @@ async function onInvoiceCreditSaved() {
             :name="card.bankName"
             :color="card.color"
             :bank-key="card.bankKey"
+            :logo-variant="card.logoVariant"
           />
         </div>
         <div class="card-face__bottom">
