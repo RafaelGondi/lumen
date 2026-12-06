@@ -30,6 +30,8 @@ export interface Card {
    * No detalhe da fatura, o `usedAmount` do mês selecionado vem do invoice.
    */
   usedAmount: number
+  /** Próxima fatura em aberto com saldo; não é o limite total comprometido. */
+  nextInvoice?: { month: string; amount: number } | null
   /** Mês da última fatura com saldo na projeção (ex.: "Dez/2026"). */
   estimatedPayoffLabel: string | null
 }

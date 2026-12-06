@@ -29,13 +29,22 @@ const level = computed(() => {
   return 'ok'
 })
 
-const headline = computed(() => roundMoney(props.card.usedAmount))
+const headline = computed(() => roundMoney(props.card.nextInvoice?.amount ?? 0))
+
+const invoiceLabel = computed(() => {
+  const month = props.card.nextInvoice?.month
+  if (!month) return 'Próxima fatura'
+  const [year, number] = month.split('-').map(Number)
+  return `Fatura de ${new Intl.DateTimeFormat('pt-BR', { month: 'short', year: '2-digit' }).format(new Date(year!, number! - 1, 1))}`
+})
 
 const secondaryAmount = computed(() =>
   overLimit.value
     ? roundMoney(props.card.usedAmount - props.card.creditLimit)
     : roundMoney(props.card.creditLimit - props.card.usedAmount),
 )
+
+const availableLabel = computed(() => `${overLimit.value ? 'Limite excedido em' : 'Disponível'} ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(secondaryAmount.value)}`)
 
 const cardSurface = computed(() => legibleSurface(props.card.color))
 
@@ -107,15 +116,16 @@ const cardStyle = computed(() => ({
       <div class="credit-card__metric">
         <div>
           <p class="credit-card__metric-label">
-            Limite utilizado
+            {{ invoiceLabel }}
           </p>
           <p class="credit-card__metric-value">
             <UiMoney :value="headline" />
           </p>
         </div>
 
-        <span class="credit-card__status">
+        <span class="credit-card__status" tabindex="0" :aria-label="`${usedPercent}% utilizado. ${availableLabel}`" :aria-describedby="`card-limit-${card.id}`" @click.prevent.stop>
           {{ usedPercent }}% utilizado
+          <span :id="`card-limit-${card.id}`" class="credit-card__tooltip" role="tooltip">{{ availableLabel }}</span>
         </span>
       </div>
 
@@ -132,8 +142,8 @@ const cardStyle = computed(() => ({
 
       <div class="credit-card__usage">
         <p>
-          <span>{{ overLimit ? 'Excesso' : 'Disponível' }}</span>
-          <strong><UiMoney :value="secondaryAmount" /></strong>
+          <span>Utilizado</span>
+          <strong><UiMoney :value="card.usedAmount" /></strong>
         </p>
         <span class="credit-card__usage-separator" aria-hidden="true" />
         <p>
@@ -329,6 +339,7 @@ const cardStyle = computed(() => ({
 }
 
 .credit-card__status {
+  position: relative;
   display: inline-flex;
   padding: 0.35rem 0.55rem;
   align-items: center;
@@ -341,6 +352,26 @@ const cardStyle = computed(() => ({
   white-space: nowrap;
 }
 
+.credit-card__tooltip {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.credit-card__status:hover .credit-card__tooltip,
+.credit-card__status:focus .credit-card__tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
 .credit-card--warn .credit-card__status {
   background: var(--color-warning-soft);
   color: var(--color-warning);
@@ -348,11 +379,6 @@ const cardStyle = computed(() => ({
 
 .credit-card--over .credit-card__status {
   background: var(--credit-card-negative-soft);
-  color: var(--credit-card-negative-ink);
-}
-
-.credit-card--over .credit-card__metric-label,
-.credit-card--over .credit-card__metric-value {
   color: var(--credit-card-negative-ink);
 }
 

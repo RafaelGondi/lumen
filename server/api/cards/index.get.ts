@@ -59,6 +59,7 @@ export default defineEventHandler((): Card[] => {
     return {
       ...base,
       usedAmount: usage.usedAmount,
+      nextInvoice: usage.projection.find((item) => item.amount > 0) ?? null,
       estimatedPayoffLabel: usage.estimatedPayoffLabel,
     }
   })
