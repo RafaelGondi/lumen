@@ -3,6 +3,7 @@ import { CreditCard, Plus } from '@lucide/vue'
 import type { Card } from '~/types/card'
 import type { CardsProjectionSummary } from '~/types/cardInvoice'
 import { roundMoney } from '~/utils/dateMoney'
+import { sortCardsForDisplay } from '~/utils/cardDisplayOrder'
 
 const {
   data: cards,
@@ -19,6 +20,7 @@ const {
 })
 
 const drawerOpen = ref(false)
+const displayCards = computed(() => sortCardsForDisplay(cards.value))
 const editingCard = ref<Card | null>(null)
 const deleteDialogOpen = ref(false)
 const pendingDeletion = ref<Card | null>(null)
@@ -159,7 +161,7 @@ async function confirmCardRemoval() {
 
     <UiSnapCarousel
       v-else-if="cards.length"
-      :items="cards"
+      :items="displayCards"
       :get-key="(card) => card.id"
       circular
       aria-label="Cartões de crédito"
