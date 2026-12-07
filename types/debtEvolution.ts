@@ -29,7 +29,7 @@ export interface DebtEvolutionPoint {
   key: string
   month: string
   label: string
-  balance: number
+  balance: number | null
   kind: 'actual' | 'projected'
 }
 

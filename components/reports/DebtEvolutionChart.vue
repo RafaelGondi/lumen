@@ -79,6 +79,9 @@ const currentMonth = computed(() =>
 const todayBalance = computed(() =>
   props.points.find((point) => point.label === 'Hoje')?.balance ?? null,
 )
+const incompleteHistory = computed(() =>
+  props.points.filter((point) => point.kind === 'actual' && point.balance === null),
+)
 const impactByMonth = computed(() => new Map(
   props.monthlyImpacts.map((impact) => [impact.month, impact]),
 ))
@@ -157,7 +160,7 @@ const chartData = computed<ChartData<'line' | 'bar'>>(() => ({
       pointBackgroundColor: tokens.value.actual,
       pointBorderColor: tokens.value.surface,
       pointBorderWidth: 1.5,
-      spanGaps: true,
+      spanGaps: false,
       cubicInterpolationMode: 'monotone',
       yAxisID: 'balance',
       order: 1,
@@ -237,7 +240,7 @@ const options = computed<ChartOptions<'line' | 'bar'>>(() => ({
           if (
             point.kind === 'projected' &&
             point.month === currentMonth.value &&
-            todayBalance.value !== null
+            todayBalance.value !== null && point.balance !== null
           ) {
             const reduction = Math.max(0, todayBalance.value - point.balance)
             lines.push(`Redução prevista: ${formatMoney(reduction)}`)
@@ -334,6 +337,10 @@ function formatAxis(value: number) {
       <li v-if="showCashProjection"><i class="is-cash" />Pior saldo projetado</li>
       <li v-if="showMonthlyImpact"><i class="is-impact" />Impacto mensal</li>
     </ul>
+    <p v-if="incompleteHistory.length" class="debt-chart__history-note" role="status">
+      Histórico incompleto em {{ incompleteHistory.map((point) => point.label).join(', ') }}:
+      faltam registros de alguns itens selecionados. Esses meses não são tratados como saldo zero.
+    </p>
     <p v-if="showCashProjection" class="debt-chart__break-even">
       <template v-if="breakEvenLabel">
         Break-even estimado em {{ breakEvenLabel }}: a projeção de saldo passa a cobrir a dívida restante.
@@ -438,6 +445,12 @@ function formatAxis(value: number) {
   color: var(--color-positive);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
+}
+
+.debt-chart__history-note {
+  margin-top: var(--space-3);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 640px) {

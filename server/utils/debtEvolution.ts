@@ -12,6 +12,7 @@ import type {
 import type { EntryOccurrence } from '~/types/entry'
 import type { ManualDebt } from '~/types/manualDebt'
 import { addMonthsLocal, roundMoney } from '~/utils/dateMoney'
+import { selectedDebtSnapshotBalance } from '~/utils/debtSnapshotHistory'
 import { cardUsageSummary } from './cardInvoice'
 import { occurrencesForCompetenceMonth } from './occurrences'
 import { buildProjectionPoints } from './projection'
@@ -246,11 +247,11 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
   const selectedCardIds = new Set(
     cardSources.filter((card) => card.enabled).map((card) => card.cardId),
   )
-  const cards = loadCards(db).filter((card) => selectedCardIds.has(card.id))
-  const cardItems = cards.map((card) => {
+  const allCardItems = loadCards(db).map((card) => {
     const summary = cardUsageSummary(db, card, currentMonth)
     return { card, ...summary }
-  }).filter((item) => item.usedAmount > 0)
+  })
+  const cardItems = allCardItems.filter((item) => selectedCardIds.has(item.card.id) && item.usedAmount > 0)
   const openCardMonths = Array.from({ length: 12 }, (_, index) => {
     const month = shiftMonth(currentMonth, index)
     return {
@@ -299,7 +300,7 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
   const currentTotal = roundMoney(cardTotal + entryTotal + manualTotal)
 
   const dueEntriesThisMonth = occurrences
-    .filter((item) => item.dueDate.slice(0, 7) === currentMonth)
+    .filter((item) => selectedIds.has(item.parentId) && item.dueDate.slice(0, 7) === currentMonth)
     .reduce((sum, item) => sum + item.amount, 0)
   const dueCardsThisMonth = openCardMonths.find((item) => item.month === currentMonth)?.amount ?? 0
   const dueManualThisMonth = selectedManualDebts
@@ -388,7 +389,18 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
     })).filter((item) => item.balance > 0),
   ].sort((a, b) => b.balance - a.balance)
 
-  const breakdownJson = JSON.stringify(composition.map((item) => ({ id: item.id, balance: item.balance })))
+  // Preserve explicit zero balances. Capture all cards/manual debts independently
+  // of selection; entry balances use the selected projection horizon as before.
+  const breakdownJson = JSON.stringify([
+    ...allCardItems.map((item) => ({ id: `card:${item.card.id}`, balance: item.usedAmount })),
+    ...selected.map((source) => ({ id: `entry:${source.entryId}`, balance: entryBalance(source.entryId) })),
+    ...manualDebts.map((debt) => ({ id: `manual:${debt.id}`, balance: debt.currentBalance })),
+  ])
+  const historySourceIds = [
+    ...cardSources.filter((card) => card.enabled).map((card) => `card:${card.cardId}`),
+    ...selected.map((source) => `entry:${source.entryId}`),
+    ...selectedManualDebts.map((debt) => `manual:${debt.id}`),
+  ]
   const now = new Date().toISOString()
   db.prepare(
     `INSERT INTO debt_snapshots (month, total, breakdown_json, created_at, updated_at)
@@ -398,13 +410,13 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
   ).run(currentMonth, currentTotal, breakdownJson, now, now)
 
   const snapshots = db.prepare(
-    `SELECT month, total FROM debt_snapshots WHERE month < ? ORDER BY month`,
-  ).all(currentMonth) as { month: string; total: number }[]
+    `SELECT month, breakdown_json AS breakdownJson FROM debt_snapshots WHERE month < ? ORDER BY month`,
+  ).all(currentMonth) as { month: string; breakdownJson: string | null }[]
   const points: DebtEvolutionPoint[] = snapshots.slice(-12).map((snapshot) => ({
     key: `snapshot:${snapshot.month}`,
     month: snapshot.month,
     label: monthLabel(snapshot.month),
-    balance: roundMoney(snapshot.total),
+    balance: selectedDebtSnapshotBalance(snapshot.breakdownJson, historySourceIds),
     kind: 'actual',
   }))
   points.push({
@@ -420,7 +432,7 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
       .filter((item) => item.month > month)
       .reduce((sum, item) => sum + item.amount, 0)
     const entriesRemaining = occurrences
-      .filter((item) => item.dueDate.slice(0, 7) > month)
+      .filter((item) => selectedIds.has(item.parentId) && item.dueDate.slice(0, 7) > month)
       .reduce((sum, item) => sum + item.amount, 0)
     const manualRemaining = selectedManualDebts
       .filter((debt) => !debt.targetDate || debt.targetDate.slice(0, 7) > month)
@@ -452,9 +464,9 @@ export function buildDebtEvolutionReport(db: Database.Database): DebtEvolutionRe
   }))
   const breakEvenPoint = cashProjection.find((point) => {
     const debtBalance = projectedDebtByMonth.get(point.month)
-    return debtBalance !== undefined && point.balance >= debtBalance
+    return debtBalance != null && point.balance >= debtBalance
   })
-  const payoffPoint = projected.find((point) => point.balance <= 0.005)
+  const payoffPoint = projected.find((point) => point.balance !== null && point.balance <= 0.005)
   const hasOpenEndedDebt = selectedManualDebts.some((debt) => debt.currentBalance > 0 && !debt.targetDate)
   const estimatedPayoffMonth = hasOpenEndedDebt ? null : payoffPoint?.month ?? null
   const endCurrentMonth = projected.find((point) => point.month === currentMonth)?.balance ?? currentTotal
