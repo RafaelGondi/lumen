@@ -7,6 +7,7 @@ import {
   TrendingUp,
 } from '@lucide/vue'
 import type { Category, Supercategory } from '~/types/category'
+import { resolveSpendingPaceMonth } from '~/utils/spendingPacePeriod'
 import type {
   SpendingPaceDay,
   SpendingPaceReport,
@@ -29,8 +30,12 @@ const MONTH_NAMES = [
 ]
 
 const now = new Date()
-const selectedYear = ref(now.getFullYear())
-const selectedMonth = ref(now.getMonth() + 1)
+const route = useRoute()
+const router = useRouter()
+const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+const monthKey = computed(() => resolveSpendingPaceMonth(route.query.month, currentMonthKey))
+const selectedYear = computed(() => Number(monthKey.value.slice(0, 4)))
+const selectedMonth = computed(() => Number(monthKey.value.slice(5, 7)))
 const view = ref<SpendingPaceView>('cumulative')
 const filterDimension = ref<'category' | 'supercategory'>('category')
 const selectedCategoryIds = ref<number[]>([])
@@ -47,9 +52,6 @@ const filterDimensionOptions = [
   { value: 'supercategory' as const, label: 'Supercategoria' },
 ]
 
-const monthKey = computed(
-  () => `${selectedYear.value}-${String(selectedMonth.value).padStart(2, '0')}`,
-)
 const monthLabel = computed(
   () => `${MONTH_NAMES[selectedMonth.value - 1]} de ${selectedYear.value}`,
 )
@@ -168,23 +170,18 @@ watch(
 
 function shiftMonth(delta: number) {
   const date = new Date(selectedYear.value, selectedMonth.value - 1 + delta, 1)
-  const today = new Date(now.getFullYear(), now.getMonth(), 1)
-  if (date > today) return
-  selectedYear.value = date.getFullYear()
-  selectedMonth.value = date.getMonth() + 1
+  selectMonth({ year: date.getFullYear(), month: date.getMonth() + 1 })
 }
 
 function goToCurrentMonth() {
-  selectedYear.value = now.getFullYear()
-  selectedMonth.value = now.getMonth() + 1
+  selectMonth({ year: now.getFullYear(), month: now.getMonth() + 1 })
 }
 
 function selectMonth({ year, month }: { year: number; month: number }) {
-  const selected = new Date(year, month - 1, 1)
-  const today = new Date(now.getFullYear(), now.getMonth(), 1)
-  if (selected > today) return
-  selectedYear.value = year
-  selectedMonth.value = month
+  const requested = `${year}-${String(month).padStart(2, '0')}`
+  if (resolveSpendingPaceMonth(requested, currentMonthKey) !== requested) return
+  if (requested === monthKey.value) return
+  void router.push({ query: { ...route.query, month: requested } })
 }
 
 function openDay(day: number) {
@@ -218,25 +215,30 @@ function shortDate(date: string | null) {
     <PageHeading
       eyebrow=""
       title="Ritmo de gastos"
-      description="Compare a velocidade das compras deste mês com o mês anterior."
-    >
-      <template #actions>
+      description="Compare o ritmo das compras do mês escolhido com o mês anterior."
+    />
+
+    <ReportsReportTabs />
+
+    <UiCard class="spending-pace__period" padding="md">
+      <div>
+        <h2>Período analisado</h2>
+        <p>{{ isCurrentMonth ? 'Mês atual: comparação até o mesmo dia.' : 'Histórico: comparação entre os dois meses completos.' }}</p>
+      </div>
         <UiMonthSwitcher
-          :label="report?.monthLabel ?? monthLabel"
+          :label="monthLabel"
           :year="selectedYear"
           :month="selectedMonth"
           :can-go-previous="true"
           :can-go-next="!isCurrentMonth"
           :is-current="isCurrentMonth"
+          :max-month-key="currentMonthKey"
           @previous="shiftMonth(-1)"
           @next="shiftMonth(1)"
           @current="goToCurrentMonth"
           @select="selectMonth"
         />
-      </template>
-    </PageHeading>
-
-    <ReportsReportTabs />
+    </UiCard>
 
     <UiCard class="spending-pace__notice" padding="md">
       <Info aria-hidden="true" />
@@ -254,7 +256,7 @@ function shortDate(date: string | null) {
 
     <template v-else>
       <section class="spending-pace__kpis" aria-label="Resumo do ritmo de gastos">
-        <template v-if="pending && !report">
+        <template v-if="pending">
           <UiCard v-for="index in 4" :key="index">
             <UiSkeleton width="8rem" height="0.8rem" />
             <UiSkeleton width="7rem" height="1.6rem" class="spending-pace__gap" />
@@ -288,7 +290,10 @@ function shortDate(date: string | null) {
         </template>
       </section>
 
-      <UiCard v-if="report" class="spending-pace__chart" padding="lg">
+      <UiCard v-if="pending" aria-label="Carregando ritmo de gastos" aria-busy="true" padding="lg">
+        <UiSkeleton height="20rem" radius="md" />
+      </UiCard>
+      <UiCard v-else-if="report" class="spending-pace__chart" padding="lg">
         <header class="spending-pace__chart-header">
           <div>
             <span class="spending-pace__eyebrow"><Gauge /> Velocidade de consumo</span>
@@ -326,7 +331,7 @@ function shortDate(date: string | null) {
           :current-label="report.monthLabel"
           :previous-label="report.previousMonthLabel"
           :cutoff-day="report.cutoffDay"
-          :extend-previous="extendPreviousMonth"
+          :extend-previous="!report.isCurrentMonth || extendPreviousMonth"
           :selected-day="selectedDayNumber"
           @select="openDay"
         />
@@ -422,6 +427,24 @@ function shortDate(date: string | null) {
 .spending-pace {
   display: grid;
   gap: var(--space-4);
+}
+
+.spending-pace__period :deep(.ak-card__body) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.spending-pace__period h2 {
+  font-size: var(--text-sm);
+}
+
+.spending-pace__period p {
+  margin-top: var(--space-1);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
 }
 
 .spending-pace__notice {
