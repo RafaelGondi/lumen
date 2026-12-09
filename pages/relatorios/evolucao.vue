@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BarChart3 } from '@lucide/vue'
+import { evolutionBarMaximum, evolutionBarWidth } from '~/utils/evolutionBars'
 import type {
   EvolutionChartMode,
   EvolutionMonth,
@@ -22,12 +23,7 @@ const {
 })
 
 const rows = computed(() => [...(report.value?.months ?? [])].reverse())
-const maxIncome = computed(() =>
-  Math.max(...(report.value?.months ?? []).map((item) => item.income), 1),
-)
-const maxExpenses = computed(() =>
-  Math.max(...(report.value?.months ?? []).map((item) => item.expenses), 1),
-)
+const comparisonMaximum = computed(() => evolutionBarMaximum(report.value?.months ?? []))
 
 const kpis = computed(() => {
   if (!report.value) return []
@@ -83,11 +79,6 @@ const chartDescription = computed(() =>
     ? 'Receitas, despesas e saldo mês a mês'
     : 'Saldo consolidado ao final de cada mês',
 )
-
-function barWidth(value: number, max: number) {
-  if (value <= 0) return '0%'
-  return `${Math.max(2, (value / max) * 100)}%`
-}
 
 function formatPercent(value: number | null) {
   if (value === null) return '—'
@@ -216,13 +207,13 @@ function savingsTone(row: EvolutionMonth) {
                   <div>
                     <span
                       class="is-income"
-                      :style="{ width: barWidth(row.income, maxIncome) }"
+                      :style="{ width: evolutionBarWidth(row.income, comparisonMaximum) }"
                     />
                   </div>
                   <div>
                     <span
                       class="is-expense"
-                      :style="{ width: barWidth(row.expenses, maxExpenses) }"
+                      :style="{ width: evolutionBarWidth(row.expenses, comparisonMaximum) }"
                     />
                   </div>
                 </td>

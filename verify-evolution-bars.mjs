@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import { evolutionBarMaximum, evolutionBarWidth } from './utils/evolutionBars.ts'
+const months=[{income:17714.88,expenses:20012.71},{income:17017.71,expenses:3980.59}]
+const maximum=evolutionBarMaximum(months)
+assert.equal(maximum,20012.71)
+const income=parseFloat(evolutionBarWidth(months[0].income,maximum))
+const expenses=parseFloat(evolutionBarWidth(months[0].expenses,maximum))
+assert.equal(expenses,100)
+assert.ok(income<expenses)
+assert.ok(Math.abs(income/expenses-months[0].income/months[0].expenses)<1e-12)
+assert.equal(evolutionBarMaximum([{income:200,expenses:100}]),200)
+assert.equal(evolutionBarWidth(100,200),'50%')
+assert.equal(evolutionBarWidth(200,200),'100%')
+assert.equal(evolutionBarWidth(1,1000),'0.1%')
+assert.equal(evolutionBarMaximum([]),1)
+assert.equal(evolutionBarMaximum([{income:0,expenses:0}]),1)
+assert.equal(evolutionBarWidth(0,maximum),'0%')
+assert.equal(evolutionBarWidth(-1,maximum),'0%')
+assert.equal(evolutionBarWidth(NaN,maximum),'0%')
+assert.equal(evolutionBarWidth(2,0),'0%')
+assert.equal(evolutionBarWidth(200,100),'100%')
+assert.equal(evolutionBarMaximum([{income:NaN,expenses:100}]),100)
+console.log(`OK: escala compartilhada; novembro receita=${income.toFixed(2)}%, despesa=100%; superávit, empate, zeros e valores pequenos cobertos.`)
